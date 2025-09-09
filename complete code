@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fishy Fun — Kid Friendly</title>
+<style>
+  :root{
+    --bg1:#7fd3ff;
+    --bg2:#0077b6;
+  }
+
+  html,body{height:100%;margin:0;font-family: "Comic Sans MS", "Trebuchet MS", sans-serif;}
+  body{
+    background: linear-gradient(180deg,var(--bg1),var(--bg2));
+    transition: background 1s linear;
+    overflow:hidden;
+  }
+
+  /* Animated subtle gradient shift (gives moving water feel) */
+  @keyframes waterShift {
+    0%{filter: hue-rotate(0deg) saturate(1);}
+    50%{filter: hue-rotate(6deg) saturate(1.05);}
+    100%{filter: hue-rotate(0deg) saturate(1);}
+  }
+  #stage{position:relative;width:100vw;height:100vh;animation:waterShift 8s infinite ease-in-out;}
+
+  /* Score HUD */
+  #hud{
+    position:absolute;left:50%;top:12px;transform:translateX(-50%);
+    background: rgba(0,0,0,0.25);padding:10px 18px;border-radius:14px;color:white;
+    font-size:20px;font-weight:bold;z-index:30;
+  }
+
+  /* Start / Game Over screens */
+  .overlay{
+    position:absolute;left:0;top:0;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    background: rgba(0,0,0,0.6);z-index:50;color:white;
+  }
+  .bigBtn{
+    margin-top:18px;padding:16px 34px;font-size:24px;border-radius:14px;border:none;
+    background: #2ecc71;color:#003;cursor:pointer;font-weight:bold;
+  }
+
+  /* CSS fish (larger) */
+  .fish{
+    --size:220px;        /* BIG fish size */
+    --body: #ff7f50;
+    --eye: #1e1e1e;
+    position:absolute;
+    width:var(--size);
+    height:calc(var(--size) * 0.55);
+    pointer-events:none;
+    transform: translate(-50%,-50%); /* center at left/top coords */
+    z-index:20;
+    transition: transform 0.12s linear;
+  }
+
+  .fish::before{
+    content:"";
+    position:absolute;
+    inset:0 15% 0 10%;
+    background: radial-gradient(100% 100% at 30% 30%, rgba(255,255,255,.28), transparent 35%), var(--body);
+    border-radius: 60% 50% 50% 60% / 55% 60% 60% 55%;
+  }
+  .fish::after{
+    content:"";
+    position:absolute;
+    width: calc(var(--size) * 0.36);
+    height: calc(var(--size) * 0.32);
+    left: -6%;
+    top: 28%;
+    background: var(--body);
+    clip-path: polygon(0% 50%, 100% 0%, 72% 50%, 100% 100%);
+    transform-origin: 90% 50%;
+    animation: tail 500ms ease-in-out infinite alternate;
+  }
+  @keyframes tail{from{transform:rotate(-10deg);}to{transform:rotate(10deg);}}
+
+  .fin{position:absolute;width:calc(var(--size)*0.3);height:calc(var(--size)*0.18);
+    background: linear-gradient(180deg, rgba(255,255,255,.25), transparent), var(--body);
+    clip-path: polygon(0% 50%, 80% 0%, 100% 50%, 80% 100%);filter:brightness(1.02);}
+  .fin.top{left:28%;top:-8%;transform:rotate(-18deg);animation:finw 1.2s ease-in-out infinite alternate;transform-origin:0% 100%;}
+  .fin.bottom{left:30%;bottom:-8%;transform:rotate(18deg);animation:finw 1.2s ease-in-out infinite alternate-reverse;transform-origin:0% 0%;}
+  @keyframes finw{from{transform:rotate(-10deg);}to{transform:rotate(6deg);}}
+
+  .eye{position:absolute;width:calc(var(--size)*0.11);height:calc(var(--size)*0.11);right:18%;top:36%;
+    background: radial-gradient(circle at 40% 40%, white 0 20%, var(--eye) 21% 100%);border-radius:50%;}
+  .eye::after{content:"";position:absolute;width:40%;height:40%;left:12%;top:12%;background:white;border-radius:50%;opacity:.95;}
+
+  .gill{position:absolute;width:calc(var(--size)*0.05);height:calc(var(--size)*0.24);right:28%;top:36%;
+    border-left:4px solid rgba(0,0,0,.18);border-radius:6px;}
+
+  /* Food pellet (bigger for kids) */
+  .food{
+    position:absolute;width:28px;height:28px;border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #ffe37a, #f6a623);
+    z-index:15;box-shadow:0 3px 6px rgba(0,0,0,0.25);
+  }
+
+  /* Bubbles */
+  .bubble{
+    position:absolute;border-radius:50%;background:rgba(255,255,255,0.8);
+    filter:blur(.4px);opacity:.9;z-index:5;
+    animation:rise linear forwards;
+  }
+  @keyframes rise{
+    0%{transform:translateY(0) scale(1);opacity:0.9;}
+    100%{transform:translateY(-120vh) scale(0.6);opacity:0;}
+  }
+
+  /* small helper for flipping fish horizontally:
+     we'll use scaleX(-1) on fish to flip when moving left */
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="hud">Score: <span id="score">0</span></div>
+
+    <!-- single CSS fish -->
+    <div id="fish" class="fish" style="--body: #ff7f50;">
+      <span class="fin top"></span>
+      <span class="fin bottom"></span>
+      <span class="eye"></span>
+      <span class="gill"></span>
+    </div>
+
+    <!-- overlay screens -->
+    <div id="startOverlay" class="overlay">
+      <h1 style="font-size:48px;margin:0">🐠 Somethings Fishy</h1>
+      <p style="font-size:20px;margin:8px 0 12px">Move your mouse to guide the fish. The fish must eat the falling food!</p>
+      <button id="startBtn" class="bigBtn">Start Game</button>
+      <p style="margin-top:14px;font-size:16px;color:#ddd">Food speed will increase as you score.</p>
+    </div>
+
+    <div id="gameOverOverlay" class="overlay" style="display:none">
+      <h1 id="gameOverText" style="font-size:40px;margin:0">Oh no! Game Over 😢</h1>
+      <p id="finalScore" style="font-size:22px;margin:8px 0 0;"></p>
+      <button id="restartBtn" class="bigBtn">Play Again</button>
+    </div>
+  </div>
+
+<script>
+/* ---------- game variables ---------- */
+const fishEl = document.getElementById('fish');
+const scoreEl = document.getElementById('score');
+const startOverlay = document.getElementById('startOverlay');
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const finalScoreText = document.getElementById('finalScore');
+const startBtn = document.getElementById('startBtn');
+const restartBtn = document.getElementById('restartBtn');
+const stage = document.getElementById('stage');
+
+let score = 0;
+let gameActive = false;
+let foodFalling = false;
+let targetX = window.innerWidth/2, targetY = window.innerHeight/2;
+let fishX = window.innerWidth/2, fishY = window.innerHeight/2;
+let lastMouseX = targetX;
+let lastMoveTime = Date.now();
+let spawnTimer = null;
+let bubbleTimer = null;
+
+/* adjustable parameters */
+let baseFallSpeed = 2.2;        // px per tick (will grow)
+let fallTick = 25;              // ms per tick
+let dropInterval = 2000;        // initial time between drops (ms)
+
+/* ---------- small sounds using WebAudio (no external files) ---------- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(freq, length=0.08, type='sine', vol=0.12){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = vol;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start();
+  setTimeout(()=>{ o.stop(); }, length*1000);
+}
+
+/* ---------- utils ---------- */
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function choose(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* ---------- fish color randomizer ---------- */
+function randomizeFishColor(){
+  const bright = ['#ff7f50','#ffd166','#ff9aa2','#8be9a8','#7adff0','#c99cff','#ffd86b'];
+  const c = choose(bright);
+  fishEl.style.setProperty('--body', c);
+}
+
+/* ---------- background change ---------- */
+function randomizeBackground(){
+  const palettes = [
+    ['#9be7ff','#006aa3'],
+    ['#b3ffd9','#00664d'],
+    ['#cbe8ff','#2a6f9e'],
+    ['#ffd6e0','#ff7fbf'],
+    ['#e6f7ff','#005f8a']
+  ];
+  const p = choose(palettes);
+  document.documentElement.style.setProperty('--bg1', p[0]);
+  document.documentElement.style.setProperty('--bg2', p[1]);
+}
+
+/* ---------- fish movement (follows mouse smoothly & flips) ---------- */
+document.addEventListener('mousemove', (e)=>{
+  targetX = e.clientX; targetY = e.clientY;
+  lastMouseX = e.clientX;
+  lastMoveTime = Date.now();
+});
+
+function animateFish(){
+  if(!gameActive) return;
+  // smooth approach
+  fishX += (targetX - fishX) * 0.12;
+  fishY += (targetY - fishY) * 0.12;
+  fishEl.style.left = fishX + 'px';
+  fishEl.style.top = fishY + 'px';
+
+  // flip based on horizontal movement direction:
+  const dx = targetX - fishX;
+  const flip = (dx < 0) ? -1 : 1;
+  fishEl.style.transform = `translate(-50%,-50%) scaleX(${flip})`;
+
+  requestAnimationFrame(animateFish);
+}
+
+/* ---------- bubble spawning (cartoony few, big) ---------- */
+function spawnBubble(){
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  const size = Math.floor(rand(18,46));
+  b.style.width = size + 'px';
+  b.style.height = size + 'px';
+  b.style.left = rand(6,94) + 'vw';
+  b.style.bottom = '-20px';
+  b.style.opacity = rand(0.5,0.95);
+  const dur = rand(4200,9000);
+  b.style.animationDuration = dur + 'ms';
+  stage.appendChild(b);
+  setTimeout(()=> b.remove(), dur + 200);
+}
+
+/* ---------- food drop logic ---------- */
+function scheduleNextDrop(){
+  // choose interval decreasing slowly with score (min 700ms)
+  const interval = Math.max(700, dropInterval - score * 70);
+  spawnTimer = setTimeout(()=>{
+    if(gameActive) dropFood();
+  }, interval);
+}
+
+function dropFood(){
+  if(!gameActive) return;
+  if(foodFalling) return; // allow only one pellet at a time for simplicity for 5yo
+  foodFalling = true;
+
+  const pellet = document.createElement('div');
+  pellet.className = 'food';
+  const startX = rand(8,92) * (window.innerWidth/100);
+  pellet.style.left = startX + 'px';
+  pellet.style.top = '-40px';
+  stage.appendChild(pellet);
+
+  // dynamic fall speed depends on score (harder as score grows)
+  const speed = baseFallSpeed + score * 0.45; // px per tick
+
+  const fall = setInterval(()=>{
+    if(!gameActive){
+      clearInterval(fall); pellet.remove(); foodFalling=false; return;
+    }
+    const curTop = parseFloat(pellet.style.top) || -40;
+    pellet.style.top = (curTop + speed) + 'px';
+
+    // collision with fish
+    const foodRect = pellet.getBoundingClientRect();
+    const fishRect = fishEl.getBoundingClientRect();
+    const overlap = !(foodRect.right < fishRect.left ||
+                      foodRect.left > fishRect.right ||
+                      foodRect.bottom < fishRect.top ||
+                      foodRect.top > fishRect.bottom);
+    if(overlap){
+      // eaten!
+      clearInterval(fall);
+      pellet.remove();
+      foodFalling = false;
+      score++;
+      scoreEl.textContent = score;
+      // fun beep (higher pitch with score)
+      beep(400 + score*20, 0.10, 'sine');
+      scheduleNextDrop();
+      return;
+    }
+
+    // if reaches bottom -> game over
+    if((curTop + speed) > (window.innerHeight - 30)){
+      clearInterval(fall);
+      pellet.remove();
+      foodFalling = false;
+      gameOver();
+      return;
+    }
+  }, fallTick);
+
+  // schedule next drop after current one finishes or a bit later (handled after eat or gameOver)
+}
+
+/* ---------- game start / over / restart ---------- */
+function startGame(){
+  // reset vars
+  score = 0; scoreEl.textContent = score;
+  gameActive = true;
+  foodFalling = false;
+  randomizeFishColor();
+  randomizeBackground();
+
+  // start fish animation and bubble spawner
+  animateFish();
+  // spawn some initial bubbles then continue periodically
+  for(let i=0;i<6;i++){ setTimeout(spawnBubble, i*300); }
+  bubbleTimer = setInterval(spawnBubble, 900);
+
+  // schedule the first food drop shortly
+  scheduleNextDrop();
+
+  // hide overlays
+  startOverlay.style.display = 'none';
+  gameOverOverlay.style.display = 'none';
+}
+
+function gameOver(){
+  gameActive = false;
+  // stop timers
+  clearTimeout(spawnTimer);
+  clearInterval(bubbleTimer);
+  finalScoreText.textContent = 'Your score: ' + score;
+  document.getElementById('gameOverOverlay').style.display = 'flex';
+  // sad sound
+  beep(180, 0.28, 'sawtooth');
+}
+
+/* restart simply re-initializes */
+function restartGame(){
+  // remove any leftover food elements
+  document.querySelectorAll('.food').forEach(n=>n.remove());
+  // remove bubbles for a clean slate
+  document.querySelectorAll('.bubble').forEach(n=>n.remove());
+  document.getElementById('gameOverOverlay').style.display = 'none';
+  startGame();
+}
+
+/* ---------- event wiring ---------- */
+startBtn.addEventListener('click', ()=>{
+  // resume audio context on user gesture (mobile/desktop autoplay policies)
+  if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  startGame();
+});
+restartBtn.addEventListener('click', ()=>{ restartGame(); });
+
+/* allow clicking/tapping stage to drop food (kid-friendly) */
+stage.addEventListener('click', (e)=>{
+  if(!gameActive) return;
+  // if food already falling, ignore to keep game simple for a 5yo
+  if(foodFalling) return;
+  // drop immediately (overrides schedule)
+  dropFood();
+});
+
+/* keyboard friendly: space to drop */
+document.addEventListener('keydown', (e)=>{
+  if(e.code === 'Space'){ e.preventDefault(); if(gameActive && !foodFalling) dropFood(); }
+});
+
+/* resize handling to keep positions stable */
+window.addEventListener('resize', ()=>{
+  // nothing heavy needed — fish and drop logic will use updated sizes
+});
+
+/* initial: show start overlay (already visible) */
+</script>
+</body>
+</html>
